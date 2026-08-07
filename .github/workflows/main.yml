@@ -1,21 +1,21 @@
 name: Build Windows executable
 
-# Builds a Windows .exe with PyInstaller:
-#   - on every push to main and every pull request -> uploaded as a
-#     downloadable build artifact (Actions tab, retained 30 days)
-#   - on every pushed tag matching "v*" (e.g. v1.0.0) -> also attached
-#     to an auto-created GitHub Release
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "master" ]
     tags: [ "v*" ]
   pull_request:
-    branches: [ "main" ]
-  workflow_dispatch: {}   # allows manually triggering a build from the Actions tab
+    branches: [ "main", "master" ]
+  workflow_dispatch: {}
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 20
 
     steps:
       - name: Check out repository
@@ -24,7 +24,9 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
 
       - name: Install dependencies
         run: |
@@ -33,33 +35,33 @@ jobs:
           pip install pyinstaller
 
       - name: Build executable (PyInstaller)
-        run: pyinstaller --noconfirm TransferManager.spec
+        run: pyinstaller --noconfirm TransferManagementSystem.spec
 
-      - name: Smoke-test the build (import check)
+      - name: Smoke-test the build (output check)
         shell: pwsh
         run: |
-          if (-not (Test-Path "dist/TransferManager/TransferManager.exe")) {
-            throw "Build did not produce TransferManager.exe"
+          if (-not (Test-Path "dist/TransferManagementSystem/TransferManagementSystem.exe")) {
+            throw "Build did not produce TransferManagementSystem.exe"
           }
-          Write-Host "Build output OK: dist/TransferManager/TransferManager.exe"
+          Write-Host "Build output OK: dist/TransferManagementSystem/TransferManagementSystem.exe"
 
       - name: Package build as zip
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist/TransferManager/*" -DestinationPath "TransferManager-windows.zip"
+          Compress-Archive -Path "dist/TransferManagementSystem/*" -DestinationPath "TransferManagementSystem-windows.zip"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TransferManager-windows
-          path: TransferManager-windows.zip
+          name: TransferManagementSystem-windows
+          path: TransferManagementSystem-windows.zip
           retention-days: 30
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: TransferManager-windows.zip
+          files: TransferManagementSystem-windows.zip
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
